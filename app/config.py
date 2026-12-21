@@ -28,7 +28,7 @@ DEFAULTS = {
     "llm": {
         "provider": "anthropic",  # anthropic | openai | ollama
         "anthropic": {"api_key": "", "model": "claude-sonnet-5-5"},
-        "openai": {"api_key": "", "model": "gpt-4o-mini", "base_url": "https://api.openai.com/v1"},
+        "openai": {"api_key": "", "model": "gpt-6-luna", "base_url": "https://api.openai.com/v1"},
         "ollama": {"url": "http://ollama:11434", "model": "llama3.1"},
         "temperature": 0.2,
     },
