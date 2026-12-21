@@ -39,10 +39,11 @@ DEFAULTS = {
         "local": {"model": "BAAI/bge-reranker-v2-m3-int8", "device": "cpu"},  # device: cpu | cuda
         "api": {"base_url": "https://api.cohere.com/v2", "api_key": "", "model": "rerank-v3.5"},
     },
-    # query_rewrite: have the LLM turn each question into search queries in the documents' languages.
+    # query_rewrite: have the LLM turn each question into search queries in the documents' languages. Off by
+    # default: on the eval set it doesn't change Recall@1 and adds an LLM call to every search (README, Results).
     # search_mode: "vector", or "hybrid" to also search by keyword and fuse the two rankings.
-    "rag": {"chunk_tokens": 400, "chunk_overlap_tokens": 60, "top_k": 5, "query_rewrite": True,
-            "search_mode": "vector"},
+    "rag": {"chunk_tokens": 400, "chunk_overlap_tokens": 60, "top_k": 5, "query_rewrite": False,
+            "search_mode": "hybrid"},
 }
 
 SECRET_KEYS = {"api_key", "dsn"}
