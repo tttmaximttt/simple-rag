@@ -55,14 +55,19 @@ jobs:
           if-no-files-found: ignore
 
   audit:
-    # Known vulnerabilities in the pinned dependencies. Reported, not blocking: some have no fixed release yet.
+    # Known vulnerabilities in the pinned dependencies. Reported in the job summary, not blocking: some have no
+    # fixed release yet. Remove continue-on-error from the step to make it block.
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install pip-audit
-      - run: pip-audit -r requirements.txt -r requirements-dev.txt -r e2e/requirements.txt
+      - name: pip-audit
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pip-audit -r requirements.txt -r requirements-dev.txt -r e2e/requirements.txt --desc off -f markdown \
+            | tee -a "$GITHUB_STEP_SUMMARY"

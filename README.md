@@ -363,7 +363,7 @@ DATA_DIR=./data uvicorn app.main:app --reload --port 8080
 
 ### Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`: the unit tests (`python -m pytest -q`) and the end-to-end tests in local mode (`e2e/run.sh --local`, Chroma and the fake models) on Python 3.12, plus a `pip-audit` of the pinned dependencies. The audit reports known vulnerabilities but doesn't fail the build, because some have no fixed release yet. Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Python dependencies and monthly ones for GitHub Actions and the Docker base image.
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: the unit tests (`python -m pytest -q`) and the end-to-end tests in local mode (`e2e/run.sh --local`, Chroma and the fake models) on Python 3.12, plus a `pip-audit` of the pinned dependencies. The audit lists known vulnerabilities in the job summary but doesn't fail the build, because some have no fixed release yet. Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Python dependencies and monthly ones for GitHub Actions and the Docker base image.
 
 ### End-to-end tests
 
