@@ -60,9 +60,17 @@ def _merge(base: dict, override: dict) -> dict:
     return out
 
 
+# The retrieval defaults before hybrid search and no rewrite became the defaults. A config saved by an older
+# version may not have these keys, and it was set up with these values, so they fill in what it doesn't have.
+LEGACY_RAG = {"search_mode": "vector", "query_rewrite": True}
+
+
 def load() -> dict:
     if CONFIG_PATH.exists():
-        return _merge(DEFAULTS, json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
+        saved = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        if saved.get("configured"):
+            saved = _merge({"rag": LEGACY_RAG}, saved)
+        return _merge(DEFAULTS, saved)
     return _merge(DEFAULTS, {})
 
 

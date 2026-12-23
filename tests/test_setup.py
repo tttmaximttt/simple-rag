@@ -1,3 +1,4 @@
+import json
 import time
 import uuid
 
@@ -327,6 +328,32 @@ def test_search_mode_round_trips(logged_in, saved, monkeypatch):
     assert r.status_code == 200 and r.json()["rag"]["search_mode"] == "hybrid"
     assert logged_in.get("/api/config").json()["rag"]["search_mode"] == "hybrid"
     assert config.load()["rag"]["search_mode"] == "hybrid" and not saved
+
+
+@pytest.fixture
+def legacy(saved):
+    """Settings saved by a version from before the search_mode key (and before query_rewrite)."""
+    cfg = json.loads(config.CONFIG_PATH.read_text(encoding="utf-8"))
+    del cfg["rag"]["search_mode"], cfg["rag"]["query_rewrite"]
+    config.CONFIG_PATH.write_text(json.dumps(cfg), encoding="utf-8")
+    return saved
+
+
+def test_older_saved_settings_keep_the_old_retrieval_defaults(legacy):
+    assert config.load()["rag"]["search_mode"] == "vector" and config.load()["rag"]["query_rewrite"] is True
+
+
+def test_unconfigured_saved_settings_get_the_new_defaults(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "config.json")
+    config.CONFIG_PATH.write_text(json.dumps({"configured": False, "rag": {"top_k": 5}}), encoding="utf-8")
+    assert config.load()["rag"]["search_mode"] == "hybrid" and config.load()["rag"]["query_rewrite"] is False
+
+
+def test_older_settings_switching_to_hybrid_still_ask_to_reindex(logged_in, legacy, monkeypatch):
+    monkeypatch.setattr(main, "_keyword_missing", lambda cfg: 7)
+    r = logged_in.put("/api/config", json={"rag": {"search_mode": "hybrid"}})
+    assert r.status_code == 409 and "7 stored chunks" in r.json()["detail"]["message"]
+    assert config.load()["rag"]["search_mode"] == "vector"
 
 
 def test_unknown_search_mode_is_not_saved(logged_in, saved):
