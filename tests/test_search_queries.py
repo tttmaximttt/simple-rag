@@ -5,6 +5,8 @@ import pytest
 
 from app import config, db, pdftext, rag
 
+pytestmark = pytest.mark.usefixtures("vector_search")  # the fake stores have no keyword_search
+
 
 @pytest.mark.parametrize("text, expected", [
     ("Cilindrada cm3 2.360. El motor de gasolina y los motores eléctricos funcionan con la batería para "

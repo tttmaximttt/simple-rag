@@ -9,7 +9,7 @@ os.environ["ADMIN_PASSWORD"] = "initial-pass-123"
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, db, main
+from app import auth, config, db, main
 
 PASSWORD = "initial-pass-123"
 
@@ -39,3 +39,9 @@ def logged_in(client):
     assert r.status_code == 200
     yield client
     client.cookies.clear()
+
+
+@pytest.fixture
+def vector_search(monkeypatch):
+    """Vector-only search by default, for tests whose fake stores have no keyword_search."""
+    monkeypatch.setitem(config.DEFAULTS["rag"], "search_mode", "vector")

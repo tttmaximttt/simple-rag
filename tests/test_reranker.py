@@ -9,6 +9,8 @@ from app.providers import reranker
 
 REQ = httpx.Request("POST", "https://api.cohere.com/v2/rerank")
 
+pytestmark = pytest.mark.usefixtures("vector_search")  # the fake stores have no keyword_search
+
 
 @pytest.mark.parametrize("reply", [
     {"results": [{"index": 1, "relevance_score": 0.9}, {"index": 0, "relevance_score": 0.1}]},  # Cohere, Jina, vLLM
