@@ -54,9 +54,14 @@ def _chunk_id(payload: dict) -> tuple:
 
 class Index:
     """BM25 (Okapi) over chunk payloads, each with doc_id, chunk and text. Chunks can be added and removed;
-    removed ones leave a tombstone in the postings that searches skip."""
+    removed ones leave a tombstone in the postings that searches skip. Once tombstones outnumber the live chunks
+    the index is rebuilt from the live ones, so re-indexing a document again and again doesn't keep growing it
+    or keep deleted text in memory. Each rebuild follows at least as many removals as it re-reads chunks."""
 
     def __init__(self, payloads=()):
+        self._build(payloads)
+
+    def _build(self, payloads) -> None:
         self.payloads, self.alive, self.lengths = [], [], []
         self.postings: dict[str, list[tuple[int, int]]] = defaultdict(list)
         self.df: Counter = Counter()
@@ -78,10 +83,16 @@ class Index:
                 self.df[t] += 1
             self.n += 1
             self.total += self.lengths[i]
+        self._compact()
 
     def remove_doc(self, doc_id) -> None:
         for cid in [c for c in self.where if c[0] == doc_id]:
             self._remove_at(self.where[cid])
+        self._compact()
+
+    def _compact(self) -> None:
+        if len(self.payloads) - self.n > self.n:
+            self._build([p for p, alive in zip(self.payloads, self.alive) if alive])
 
     def _remove_at(self, i) -> None:
         if i is None or not self.alive[i]:
