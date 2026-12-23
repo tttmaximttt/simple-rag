@@ -361,6 +361,10 @@ pip install -r requirements.txt
 DATA_DIR=./data uvicorn app.main:app --reload --port 8080
 ```
 
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: the unit tests (`python -m pytest -q`) and the end-to-end tests in local mode (`e2e/run.sh --local`, Chroma and the fake models) on Python 3.12, plus a `pip-audit` of the pinned dependencies. The audit lists known vulnerabilities in the job summary but doesn't fail the build, because some have no fixed release yet. Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Python dependencies and monthly ones for GitHub Actions and the Docker base image.
+
 ### End-to-end tests
 
 `e2e/` drives a real running stack from the outside: the first-run login and setup wizard, uploads, chat and the Admin page in a browser (Playwright), plus the `/v1` API and the MCP server over HTTP. By default the models are a small fake OpenAI-compatible server (`e2e/fake_models.py`), so no API keys are needed and answers are deterministic.

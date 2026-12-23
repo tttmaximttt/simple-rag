@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  e2e:
+    # uvicorn + embedded Chroma + the fake models from e2e/fake_models.py, driven over HTTP and in Chromium.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            e2e/requirements.txt
+      - name: Virtualenv for e2e/run.sh
+        run: |
+          python -m venv .venv
+          echo "VIRTUAL_ENV=$PWD/.venv" >> "$GITHUB_ENV"
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - run: pip install -r requirements.txt -r e2e/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: e2e/run.sh --local
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-app-log
+          path: e2e/.work/app.log
+          if-no-files-found: ignore
+
+  audit:
+    # Known vulnerabilities in the pinned dependencies. Reported in the job summary, not blocking: some have no
+    # fixed release yet. Remove continue-on-error from the step to make it block.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - name: pip-audit
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pip-audit -r requirements.txt -r requirements-dev.txt -r e2e/requirements.txt --desc off -f markdown \
+            | tee -a "$GITHUB_STEP_SUMMARY"
