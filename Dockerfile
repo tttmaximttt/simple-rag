@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 WORKDIR /srv
 ENV PYTHONUNBUFFERED=1 DATA_DIR=/data FASTEMBED_CACHE_PATH=/data/models TIKTOKEN_CACHE_DIR=/srv/tiktoken HOME=/tmp
 COPY requirements.txt .
