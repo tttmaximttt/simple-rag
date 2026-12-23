@@ -1,3 +1,4 @@
+import json
 import time
 import uuid
 
@@ -14,6 +15,8 @@ SAVED = {
                                                     "base_url": "https://api.openai.com/v1"}},
     "llm": {"provider": "openai", "openai": {"api_key": "sk-saved", "model": "gpt-4o-mini",
                                              "base_url": "https://api.openai.com/v1"}},
+    # An install saved before hybrid search and no rewrite became the defaults: saved settings keep their values.
+    "rag": {"search_mode": "vector", "query_rewrite": True},
 }
 
 
@@ -126,7 +129,7 @@ def stored_docs():
 
 
 @pytest.mark.usefixtures("stored_docs")
-def test_retrieve_merges_chunks_from_the_same_page(monkeypatch):
+def test_retrieve_merges_chunks_from_the_same_page(monkeypatch, vector_search):
     hits = [{"score": s, "doc_id": d, "filename": "f", "page": p, "chunk": c, "text": f"t{c}"}
             for s, d, p, c in [(0.9, "a", 1, 2), (0.8, "a", 1, 1), (0.7, "a", 2, 3), (0.6, "b", 1, 0), (0.5, "a", 1, 0)]]
     asked = []
@@ -149,7 +152,7 @@ def test_retrieve_merges_chunks_from_the_same_page(monkeypatch):
 
 
 @pytest.mark.usefixtures("stored_docs")
-def test_retrieve_caps_top_k_and_chunks_per_page(monkeypatch):
+def test_retrieve_caps_top_k_and_chunks_per_page(monkeypatch, vector_search):
     hits = [{"score": 1 - i / 100, "doc_id": "a", "filename": "f", "page": 1, "chunk": i, "text": f"t{i}"}
             for i in range(0, 20, 2)]
     asked = []
@@ -309,13 +312,48 @@ def test_table_rows_are_not_unspaced(line):
 
 # ---------- search mode ----------
 
+def test_new_installs_default_to_hybrid_search_without_rewrite(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "config.json")  # nothing saved yet
+    assert config.load()["rag"]["search_mode"] == "hybrid" and config.load()["rag"]["query_rewrite"] is False
+
+
+def test_saved_settings_keep_their_search_mode_and_rewrite(saved):
+    assert config.load()["rag"]["search_mode"] == "vector" and config.load()["rag"]["query_rewrite"] is True
+
+
 def test_search_mode_round_trips(logged_in, saved, monkeypatch):
     monkeypatch.setattr(main, "_keyword_missing", lambda cfg: 0)
-    assert logged_in.get("/api/config").json()["rag"]["search_mode"] == "vector"  # the default
+    assert logged_in.get("/api/config").json()["rag"]["search_mode"] == "vector"  # as saved
     r = logged_in.put("/api/config", json={"rag": {"search_mode": "hybrid"}})
     assert r.status_code == 200 and r.json()["rag"]["search_mode"] == "hybrid"
     assert logged_in.get("/api/config").json()["rag"]["search_mode"] == "hybrid"
     assert config.load()["rag"]["search_mode"] == "hybrid" and not saved
+
+
+@pytest.fixture
+def legacy(saved):
+    """Settings saved by a version from before the search_mode key (and before query_rewrite)."""
+    cfg = json.loads(config.CONFIG_PATH.read_text(encoding="utf-8"))
+    del cfg["rag"]["search_mode"], cfg["rag"]["query_rewrite"]
+    config.CONFIG_PATH.write_text(json.dumps(cfg), encoding="utf-8")
+    return saved
+
+
+def test_older_saved_settings_keep_the_old_retrieval_defaults(legacy):
+    assert config.load()["rag"]["search_mode"] == "vector" and config.load()["rag"]["query_rewrite"] is True
+
+
+def test_unconfigured_saved_settings_get_the_new_defaults(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "config.json")
+    config.CONFIG_PATH.write_text(json.dumps({"configured": False, "rag": {"top_k": 5}}), encoding="utf-8")
+    assert config.load()["rag"]["search_mode"] == "hybrid" and config.load()["rag"]["query_rewrite"] is False
+
+
+def test_older_settings_switching_to_hybrid_still_ask_to_reindex(logged_in, legacy, monkeypatch):
+    monkeypatch.setattr(main, "_keyword_missing", lambda cfg: 7)
+    r = logged_in.put("/api/config", json={"rag": {"search_mode": "hybrid"}})
+    assert r.status_code == 409 and "7 stored chunks" in r.json()["detail"]["message"]
+    assert config.load()["rag"]["search_mode"] == "vector"
 
 
 def test_unknown_search_mode_is_not_saved(logged_in, saved):

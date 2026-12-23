@@ -289,6 +289,21 @@ def test_bm25_updates_in_place_instead_of_reloading():
     assert bm25.search(key, 7, load, "old", 5)[0]["doc_id"] == "a" and loads == [1, 1]
 
 
+def test_bm25_drops_tombstones_once_they_outnumber_live_chunks():
+    index = bm25.Index([{"doc_id": "keep", "chunk": 0, "text": "kept words"},
+                        {"doc_id": "d", "chunk": 1, "text": "version 0"}])
+    for v in range(1, 1001):  # re-indexing one document a thousand times
+        index.remove_doc("d")
+        index.add([{"doc_id": "d", "chunk": 1, "text": f"version {v}"}])
+    assert index.n == 2 and len(index.payloads) <= 2 * index.n
+    assert sum(len(p) for p in index.postings.values()) <= 2 * 4  # 2 terms per chunk, at most 2 live + 2 dead
+    assert [h["doc_id"] for h in index.search("kept", 5)] == ["keep"]
+    assert index.search("1000", 5)[0]["text"] == "version 1000" and index.search("999", 5) == []
+    index.remove_doc("d")
+    index.remove_doc("keep")
+    assert index.n == 0 and index.payloads == [] and index.search("kept", 5) == []
+
+
 def test_bm25_keeps_only_the_recent_collections(monkeypatch):
     monkeypatch.setattr(bm25, "MAX_INDEXES", 2)
     loads = []
