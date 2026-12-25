@@ -48,7 +48,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: e2e/run.sh --local
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-app-log
           path: e2e/.work/app.log
