@@ -54,6 +54,16 @@ jobs:
           path: e2e/.work/app.log
           if-no-files-found: ignore
 
+  docker:
+    # The image installs requirements.txt on its own Python, which the jobs above don't test.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t rag-studio-ci .
+      - name: Import the app inside the image
+        run: docker run --rm --entrypoint python rag-studio-ci -c "import app.main"
+
   audit:
     # Known vulnerabilities in the pinned dependencies. Reported in the job summary, not blocking: some have no
     # fixed release yet. Remove continue-on-error from the step to make it block.

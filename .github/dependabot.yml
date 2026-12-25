@@ -15,3 +15,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # onnxruntime (needed by fastembed and chromadb) has no wheels past CPython 3.14 yet, so a newer base image
+      # can't install requirements.txt. Raise this once onnxruntime publishes cp315 wheels.
+      - dependency-name: python
+        versions: [">=3.15"]
