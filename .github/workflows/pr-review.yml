@@ -32,7 +32,7 @@ jobs:
           else
             echo "::warning::Add OPENAI_API_KEY to Actions secrets to enable reviews."
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.key.outputs.enabled == 'true'
         with:
           ref: ${{ github.sha }}
@@ -93,7 +93,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
